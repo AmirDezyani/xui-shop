@@ -1,0 +1,26 @@
+{
+  "welcome": "Hi, welcome to our bot 👋\n\nYou can grab a free trial config or buy a subscription. Pick an option below:",
+  "menu.trial": "🎁 Free trial config",
+  "menu.buy": "🛒 Buy subscription",
+  "menu.my_configs": "📦 My configs",
+  "menu.support": "🆘 Support",
+
+  "trial.disabled": "Free trials are currently disabled.",
+  "trial.already_claimed": "You've already claimed your trial. You can buy a subscription anytime 🛒",
+  "trial.provisioning": "Preparing your trial config... ⏳",
+  "trial.failed": "Could not create your config. Please contact support 🆘",
+  "trial.success": "✅ Your free trial config is ready!\n\n📦 Data: %s\n⏰ Valid for: %s\n\nCopy the link below or scan the QR 👇",
+  "trial.link_caption": "🔑 Your config link",
+
+  "buy.coming_soon": "Buy flow coming soon 🚧",
+  "my_configs.coming_soon": "Coming soon. For now your previously issued link is in our chat history 💾",
+  "support.placeholder": "DM the admin for support 🆘",
+
+  "unit.gb": "%d GB",
+  "unit.unlimited": "unlimited",
+  "unit.days": "%d days",
+  "unit.never_expires": "no expiry",
+
+  "callback.processing": "Processing...",
+  "errors.generic": "Something went wrong. Please try again."
+}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -31,6 +32,10 @@ func (m Mode) Valid() bool {
 
 // Config is the resolved configuration. Field names mirror the env vars
 // so log output and code stay searchable.
+//
+// Phase 1 is config-file driven: bot, xui, and trial settings come from
+// the environment. Phase 3 moves them to the `settings` DB row, edited
+// from the dashboard; env vars then become optional overrides.
 type Config struct {
 	DatabaseDriver   string // "sqlite" | "postgres"
 	DatabaseDSN      string
@@ -39,7 +44,24 @@ type Config struct {
 	OperatorPassword string
 	LogLevel         string
 	LogFormat        string // "json" | "text"
-	TelegramProxy    string // optional SOCKS5 URL
+
+	// Telegram bot
+	BotToken      string
+	BotUsername   string // optional, for deep-link generation later
+	TelegramProxy string // optional SOCKS5 URL, e.g. socks5://user:pass@host:port
+
+	// 3x-ui panel
+	XUIBaseURL    string // e.g. https://panel.example.com:54321
+	XUISubURL     string // optional; subscription service base (e.g. https://panel.example.com:2096)
+	XUIUsername   string
+	XUIPassword   string
+	XUIInboundID  uint   // which inbound to provision clients in
+
+	// Trial
+	TrialEnabled     bool
+	TrialDays        int  // 0 = unlimited time
+	TrialGB          int  // 0 = unlimited data
+	TrialOncePerUser bool
 }
 
 // Load reads the environment (optionally seeded from .env) and returns a
@@ -59,7 +81,21 @@ func Load(mode Mode) (*Config, error) {
 		OperatorPassword: os.Getenv("OPERATOR_PASSWORD"),
 		LogLevel:         getenv("LOG_LEVEL", "info"),
 		LogFormat:        getenv("LOG_FORMAT", "json"),
-		TelegramProxy:    os.Getenv("TELEGRAM_PROXY"),
+
+		BotToken:      os.Getenv("BOT_TOKEN"),
+		BotUsername:   os.Getenv("BOT_USERNAME"),
+		TelegramProxy: os.Getenv("TELEGRAM_PROXY"),
+
+		XUIBaseURL:   os.Getenv("XUI_BASE_URL"),
+		XUISubURL:    os.Getenv("XUI_SUB_URL"),
+		XUIUsername:  os.Getenv("XUI_USERNAME"),
+		XUIPassword:  os.Getenv("XUI_PASSWORD"),
+		XUIInboundID: getenvUint("XUI_INBOUND_ID"),
+
+		TrialEnabled:     getenvBool("TRIAL_ENABLED", true),
+		TrialDays:        getenvInt("TRIAL_DAYS", 3),
+		TrialGB:          getenvInt("TRIAL_GB", 1),
+		TrialOncePerUser: getenvBool("TRIAL_ONCE_PER_USER", true),
 	}
 	if err := c.validate(mode); err != nil {
 		return nil, err
@@ -90,6 +126,23 @@ func (c *Config) validate(mode Mode) error {
 	if mode == ModeAPI || mode == ModeAll {
 		if c.ListenAddr == "" {
 			missing = append(missing, "LISTEN_ADDR")
+		}
+	}
+	if mode == ModeBot || mode == ModeAll {
+		if c.BotToken == "" {
+			missing = append(missing, "BOT_TOKEN")
+		}
+		if c.XUIBaseURL == "" {
+			missing = append(missing, "XUI_BASE_URL")
+		}
+		if c.XUIUsername == "" {
+			missing = append(missing, "XUI_USERNAME")
+		}
+		if c.XUIPassword == "" {
+			missing = append(missing, "XUI_PASSWORD")
+		}
+		if c.XUIInboundID == 0 {
+			missing = append(missing, "XUI_INBOUND_ID")
 		}
 	}
 	if len(missing) > 0 {
@@ -135,6 +188,43 @@ func loadDotenv(path string) error {
 func getenv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
+	}
+	return fallback
+}
+
+func getenvInt(key string, fallback int) int {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return fallback
+	}
+	return n
+}
+
+func getenvUint(key string) uint {
+	v := os.Getenv(key)
+	if v == "" {
+		return 0
+	}
+	n, err := strconv.ParseUint(v, 10, 32)
+	if err != nil {
+		return 0
+	}
+	return uint(n)
+}
+
+func getenvBool(key string, fallback bool) bool {
+	v := strings.ToLower(os.Getenv(key))
+	switch v {
+	case "", "default":
+		return fallback
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
 	}
 	return fallback
 }
