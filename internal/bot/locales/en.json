@@ -12,7 +12,22 @@
   "trial.success": "✅ Your free trial config is ready!\n\n📦 Data: %s\n⏰ Valid for: %s\n\nCopy the link below or scan the QR 👇",
   "trial.link_caption": "🔑 Your config link",
 
-  "buy.coming_soon": "Buy flow coming soon 🚧",
+  "buy.choose_plan": "🛒 Pick a plan:",
+  "buy.no_plans": "No plans are available right now.",
+  "buy.no_networks": "No payment networks are enabled. Please contact support 🆘",
+  "buy.plan_card": "📦 %s\n⏰ %s • %s • up to %d device(s)\n💵 %s USDT",
+  "buy.choose_network": "💳 Choose a payment network:\n\n⚠️ Sending USDT on the wrong network is usually unrecoverable.",
+  "buy.network_button": "%s",
+  "buy.invoice": "🧾 Order #%d\n\n📦 Plan: %s\n💳 Network: %s\n💵 Exact amount: <code>%s USDT</code>\n🏷 Send to:\n<code>%s</code>\n\n⚠️ Send the EXACT amount shown (down to 6 decimals).\n⚠️ Use the %s network only — wrong-network sends are unrecoverable.\n⏰ This invoice expires in %d minutes.",
+  "buy.paid_button": "✅ I've paid — check now",
+  "buy.cancel_button": "❌ Cancel",
+  "buy.recheck_running": "Checking the network for your payment...",
+  "buy.recheck_not_yet": "Payment not detected yet. If you've just sent it, wait a moment and tap \"I've paid\" again.",
+  "buy.order_expired": "This order has expired. To buy again, tap \"🛒 Buy subscription\" from the main menu.",
+  "buy.order_not_yours": "This order doesn't belong to you.",
+  "buy.order_already_paid": "This order is already paid and active. Your link was sent in this chat.",
+  "buy.created": "📝 Order created. Payment details in the next message.",
+
   "my_configs.coming_soon": "Coming soon. For now your previously issued link is in our chat history 💾",
   "support.placeholder": "DM the admin for support 🆘",
 

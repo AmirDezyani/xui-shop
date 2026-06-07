@@ -132,6 +132,9 @@ func (c *Config) validate(mode Mode) error {
 		if c.BotToken == "" {
 			missing = append(missing, "BOT_TOKEN")
 		}
+	}
+	if mode == ModeBot || mode == ModeAll || mode == ModeWatcher {
+		// Watcher needs xui too — it's what provisions on payment.
 		if c.XUIBaseURL == "" {
 			missing = append(missing, "XUI_BASE_URL")
 		}

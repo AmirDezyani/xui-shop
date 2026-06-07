@@ -17,6 +17,8 @@ import (
 	tgbot "github.com/go-telegram/bot"
 	xproxy "golang.org/x/net/proxy"
 
+	"github.com/AmirDezyani/xui-seller/internal/orders"
+	"github.com/AmirDezyani/xui-seller/internal/settings"
 	"github.com/AmirDezyani/xui-seller/internal/xui"
 )
 
@@ -39,13 +41,26 @@ type Config struct {
 	// once at boot via xui.GetPanelSettings; or leave empty to always
 	// build raw vless links).
 	SubPath string
+
+	// PaymentWindow caps how long a buy invoice stays payable before
+	// it auto-expires. The watcher sweeper enforces it server-side too.
+	PaymentWindow time.Duration
 }
+
+// TriggerFunc nudges the watcher's polling goroutine for a network so
+// the bot's "I've paid" button gets an instant re-check rather than
+// waiting for the next interval. nil is acceptable (the recheck still
+// works on the next normal poll).
+type TriggerFunc func(networkID int64) bool
 
 // Deps bundles external collaborators. Lets tests inject fakes.
 type Deps struct {
-	DB     *sql.DB
-	XUI    *xui.Client
-	Config Config
+	DB       *sql.DB
+	XUI      *xui.Client
+	Settings *settings.Store
+	Orders   *orders.Repo
+	Trigger  TriggerFunc
+	Config   Config
 }
 
 // Bot is the Telegram bot. Construct via New, then Run.
@@ -111,6 +126,11 @@ func (b *Bot) registerHandlers() {
 	b.tg.RegisterHandler(tgbot.HandlerTypeCallbackQueryData, "menu:buy", tgbot.MatchTypeExact, b.handleBuy)
 	b.tg.RegisterHandler(tgbot.HandlerTypeCallbackQueryData, "menu:configs", tgbot.MatchTypeExact, b.handleMyConfigs)
 	b.tg.RegisterHandler(tgbot.HandlerTypeCallbackQueryData, "menu:support", tgbot.MatchTypeExact, b.handleSupport)
+
+	// Buy flow callbacks (prefix match: "buy:p:<plan>", "buy:pn:<plan>:<net>", "buy:r:<order>")
+	b.tg.RegisterHandler(tgbot.HandlerTypeCallbackQueryData, "buy:p:", tgbot.MatchTypePrefix, b.handleBuyPickPlan)
+	b.tg.RegisterHandler(tgbot.HandlerTypeCallbackQueryData, "buy:pn:", tgbot.MatchTypePrefix, b.handleBuyPickNetwork)
+	b.tg.RegisterHandler(tgbot.HandlerTypeCallbackQueryData, "buy:r:", tgbot.MatchTypePrefix, b.handleBuyRecheck)
 }
 
 // buildHTTPClient mirrors xui.buildHTTPClient — separate copy because the

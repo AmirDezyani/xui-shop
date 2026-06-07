@@ -190,12 +190,8 @@ func (b *Bot) provisionTrialAndDeliver(ctx context.Context, chatID int64, user u
 	return nil
 }
 
-// handleBuy / handleMyConfigs / handleSupport are placeholders for
-// Phase 2 / Phase 3 features. They acknowledge the callback (so the UI
-// spinner stops) and send a "coming soon" line.
-func (b *Bot) handleBuy(ctx context.Context, _ *tgbot.Bot, update *models.Update) {
-	b.placeholderReply(ctx, update, "buy.coming_soon")
-}
+// handleMyConfigs and handleSupport remain placeholders; buy is
+// implemented in buy.go.
 
 func (b *Bot) handleMyConfigs(ctx context.Context, _ *tgbot.Bot, update *models.Update) {
 	b.placeholderReply(ctx, update, "my_configs.coming_soon")
