@@ -1,0 +1,16 @@
+.git/
+.idea/
+.vscode/
+.env
+.env.local
+*.db
+*.db-*
+*.sqlite
+web/node_modules/
+web/dist/
+xui-seller
+xui-seller.exe
+/dist/
+/bin/
+coverage.out
+Docs/

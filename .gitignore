@@ -1,0 +1,28 @@
+# Binaries (anchored to repo root so cmd/xui-seller/ stays tracked)
+/xui-seller
+/xui-seller.exe
+/dist/
+/bin/
+
+# Local config & data
+.env
+.env.local
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+
+# Frontend
+web/node_modules/
+web/dist/
+web/.vite/
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+coverage.out
+*.test
