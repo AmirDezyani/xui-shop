@@ -1,10 +1,13 @@
 BINARY := xui-seller
 PKG    := ./cmd/xui-seller
 
-.PHONY: build run tidy test lint sqlc web-build clean
+.PHONY: build release run tidy test lint web-build web-test docker-build docker-up docker-logs clean
 
 build:
 	go build -o $(BINARY) $(PKG)
+
+# Full artifact: SPA build embedded into the binary.
+release: web-build build
 
 run: build
 	./$(BINARY) --mode=all
@@ -18,14 +21,22 @@ test:
 lint:
 	go vet ./...
 
-# Regenerate sqlc query bindings. Requires sqlc installed:
-#   go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
-sqlc:
-	sqlc generate
-
-# Build the React SPA into web/dist (embedded by the Go binary in Phase 3).
+# Build the React SPA into web/dist (embedded by the Go binary).
 web-build:
 	cd web && npm ci && npm run build
+
+web-test:
+	cd web && npm test
+
+# Containerized deployment (see docker-compose.yml + Docs/DEPLOY.md).
+docker-build:
+	docker compose build
+
+docker-up:
+	docker compose up -d
+
+docker-logs:
+	docker compose logs -f app
 
 clean:
 	rm -f $(BINARY) $(BINARY).exe coverage.out

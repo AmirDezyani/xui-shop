@@ -160,9 +160,14 @@ func (b *Bot) createOrderAndSendInvoice(
 		return
 	}
 
-	window := b.deps.Config.PaymentWindow
-	if window <= 0 {
-		window = 30 * time.Minute
+	// Payment window comes from the live settings row so a dashboard
+	// edit applies to the next order without a restart. Falls back to
+	// 30 minutes if the row is unreadable or the value is nonsensical.
+	window := 30 * time.Minute
+	if st, err := b.deps.Settings.Get(ctx); err != nil {
+		slog.Warn("read settings for payment window; using default", "err", err)
+	} else if st.PaymentWindowMin > 0 {
+		window = time.Duration(st.PaymentWindowMin) * time.Minute
 	}
 
 	order, err := b.deps.Orders.Create(ctx, orders.CreateInput{

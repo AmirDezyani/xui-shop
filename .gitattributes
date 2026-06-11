@@ -1,0 +1,5 @@
+# Shell scripts and Makefiles must reach Linux with LF endings — this
+# repo is developed on Windows, and CRLF in install.sh would kill the
+# curl-pipe one-liner with "$'\r': command not found".
+*.sh text eol=lf
+Makefile text eol=lf

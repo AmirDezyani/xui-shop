@@ -22,29 +22,22 @@ import (
 	"github.com/AmirDezyani/xui-seller/internal/xui"
 )
 
-// Config is the subset of operator config the bot cares about. Built
-// from internal/config at boot.
+// Config is the boot-bound subset of bot config: things that require
+// rebuilding the Telegram client to change (token, proxy) or that are
+// resolved once at startup (display name, subscription path). Trial
+// settings, the inbound id, and the payment window are read LIVE from
+// the settings store on every operation, so dashboard edits apply
+// without a restart.
 type Config struct {
-	Token        string
-	Username     string
-	Proxy        string // optional SOCKS5 URL
-	InboundID    uint
-	DisplayName  string // remark used in vless link "#display" — e.g. operator brand
+	Token       string
+	Username    string
+	Proxy       string // optional SOCKS5 URL
+	DisplayName string // remark used in vless link "#display" — e.g. operator brand
 
-	// Trial settings
-	TrialEnabled     bool
-	TrialDays        int
-	TrialGB          int
-	TrialOncePerUser bool
-
-	// Subscription URL path picked from PanelSettings (Phase 1 reads it
-	// once at boot via xui.GetPanelSettings; or leave empty to always
-	// build raw vless links).
+	// SubPath, when non-empty, makes provisioning prefer the panel's
+	// subscription URL over a raw vless:// link. main.go sets it from
+	// settings when a subscription base URL is configured.
 	SubPath string
-
-	// PaymentWindow caps how long a buy invoice stays payable before
-	// it auto-expires. The watcher sweeper enforces it server-side too.
-	PaymentWindow time.Duration
 }
 
 // TriggerFunc nudges the watcher's polling goroutine for a network so

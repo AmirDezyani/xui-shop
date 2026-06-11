@@ -1,0 +1,53 @@
+# xui-seller — single-service deployment (SQLite lives in the xui_data
+# volume; no separate DB container).
+#
+# This file intentionally sits at the REPO ROOT (not deploy/): compose
+# resolves ${...} interpolation and the default env file from the
+# compose file's directory, so `git clone && docker compose up -d
+# --build` works with zero flags and the repo-root .env feeds both
+# interpolation (DASHBOARD_PORT/BIND) and the container (env_file).
+name: xui-seller
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      args:
+        VERSION: "${VERSION:-dev}"
+    restart: unless-stopped
+    ports:
+      # DASHBOARD_BIND=127.0.0.1 once the dashboard sits behind a
+      # reverse proxy (see Docs/DEPLOY.md).
+      - "${DASHBOARD_BIND:-0.0.0.0}:${DASHBOARD_PORT:-8080}:8080"
+    env_file:
+      # Operator bootstrap creds, log settings, one-time config seeds.
+      # Optional so `docker compose build` works on a bare checkout.
+      - path: .env
+        required: false
+    environment:
+      # Container-shaped overrides — these win over env_file, so a .env
+      # carrying the bare-metal defaults still yields a working container.
+      LISTEN_ADDR: "0.0.0.0:8080"
+      DATABASE_DSN: "file:/data/xui-seller.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
+      # Docker's restart policy revives us after the dashboard's
+      # Restart button exits the process — advertise that.
+      XUI_SUPERVISED: "1"
+    volumes:
+      - xui_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # Bot/panel network probes run before the API listener starts;
+      # slow or proxied networks need headroom on first boot.
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  xui_data:

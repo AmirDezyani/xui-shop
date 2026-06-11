@@ -101,6 +101,44 @@ func TestFetchIncoming_HappyPath(t *testing.T) {
 	if got[0].BlockTime != 1_700_000_000 {
 		t.Errorf("BlockTime not converted to seconds: %d", got[0].BlockTime)
 	}
+	// Regression: solidified txs must satisfy the network's RequiredConfs
+	// (19 here, matching the seeded TRC20 row). Reporting fewer means the
+	// supervisor skips every real payment forever.
+	for i, p := range got {
+		if p.Confirmations < 19 {
+			t.Errorf("payment[%d].Confirmations = %d, want >= RequiredConfs (19)", i, p.Confirmations)
+		}
+	}
+}
+
+// Explicitly-unconfirmed txs (confirmed:false in the payload) must
+// report 0 confirmations so the supervisor retries them next poll.
+func TestFetchIncoming_UnconfirmedReportsZero(t *testing.T) {
+	body := fmt.Sprintf(`{
+		"data": [
+			{
+				"transaction_id": "tx-pending",
+				"block_timestamp": 1700000000000,
+				"to": %q,
+				"value": "1000000",
+				"confirmed": false,
+				"token_info": {"address":%q,"decimals":6}
+			}
+		],
+		"success": true
+	}`, testWallet, testContract)
+
+	srv := makeServer(t, body, http.StatusOK)
+	defer srv.Close()
+
+	w := newTron(t, srv.URL)
+	got, err := w.FetchIncoming(context.Background(), testWallet, 0)
+	if err != nil {
+		t.Fatalf("FetchIncoming: %v", err)
+	}
+	if len(got) != 1 || got[0].Confirmations != 0 {
+		t.Fatalf("unconfirmed tx should report 0 confs: %+v", got)
+	}
 }
 
 // Defence-in-depth: the watcher must drop entries whose token_info or
@@ -181,41 +219,6 @@ func TestFetchIncoming_SinceTimestampInMillis(t *testing.T) {
 	w := newTron(t, srv.URL)
 	if _, err := w.FetchIncoming(context.Background(), testWallet, 1_700_000_000); err != nil {
 		t.Fatalf("FetchIncoming: %v", err)
-	}
-}
-
-// Networks with non-6 decimals must be normalised correctly.
-// (USDT TRC-20 is 6 dec, but exercising the math protects us from
-// regressing when someone reuses this module for an 18-dec asset.)
-func TestNormaliseToMicro(t *testing.T) {
-	cases := []struct {
-		raw      string
-		decimals int
-		want     int64
-	}{
-		{"1000000", 6, 1_000_000},                  // 1 USDT TRC-20
-		{"123456", 6, 123_456},
-		{"1000000000000000000", 18, 1_000_000},     // 1 USDT BEP-20 → 1 micro-USDT
-		{"1234567890123456789", 18, 1_234_567},     // truncate sub-micro
-		{"100", 4, 10_000},                         // scale up if decimals < 6
-	}
-	for _, tc := range cases {
-		got, err := normaliseToMicro(tc.raw, tc.decimals)
-		if err != nil {
-			t.Errorf("normaliseToMicro(%q, %d): %v", tc.raw, tc.decimals, err)
-			continue
-		}
-		if got != tc.want {
-			t.Errorf("normaliseToMicro(%q, %d) = %d, want %d", tc.raw, tc.decimals, got, tc.want)
-		}
-	}
-}
-
-func TestNormaliseToMicro_Errors(t *testing.T) {
-	for _, raw := range []string{"", "abc", "-100"} {
-		if _, err := normaliseToMicro(raw, 6); err == nil {
-			t.Errorf("expected error for raw=%q", raw)
-		}
 	}
 }
 

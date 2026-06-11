@@ -38,6 +38,7 @@ type Settings struct {
 	XUIPassword       string
 	XUIInboundID      int
 	XUISubPort        int
+	XUISubURL         string
 	XUISubPath        string
 	TrialEnabled      bool
 	TrialGB           int
@@ -45,6 +46,12 @@ type Settings struct {
 	TrialOncePerUser  bool
 	CurrencyLabel     string
 	PaymentWindowMin  int
+
+	// SupportContact is shown by the bot's Support button; AdminTgID
+	// receives operator alerts as bot DMs (0 = off). Both live-read,
+	// dashboard-only — no env seed, no restart needed.
+	SupportContact string
+	AdminTgID      int64
 }
 
 // Get returns the singleton settings row. Always returns a row because
@@ -54,9 +61,10 @@ func (s *Store) Get(ctx context.Context) (*Settings, error) {
 		SELECT
 		    COALESCE(bot_token, ''), COALESCE(bot_username, ''),
 		    COALESCE(xui_base_url, ''), COALESCE(xui_username, ''), COALESCE(xui_password, ''),
-		    COALESCE(xui_inbound_id, 0), xui_sub_port, xui_sub_path,
+		    COALESCE(xui_inbound_id, 0), xui_sub_port, COALESCE(xui_sub_url, ''), xui_sub_path,
 		    trial_enabled, trial_gb, trial_days, trial_once_per_user,
-		    currency_label, payment_window_min
+		    currency_label, payment_window_min,
+		    support_contact, admin_tg_id
 		FROM settings WHERE id = 1
 	`)
 	var (
@@ -66,9 +74,10 @@ func (s *Store) Get(ctx context.Context) (*Settings, error) {
 	if err := row.Scan(
 		&out.BotToken, &out.BotUsername,
 		&out.XUIBaseURL, &out.XUIUsername, &out.XUIPassword,
-		&out.XUIInboundID, &out.XUISubPort, &out.XUISubPath,
+		&out.XUIInboundID, &out.XUISubPort, &out.XUISubURL, &out.XUISubPath,
 		&trialEnabled, &out.TrialGB, &out.TrialDays, &trialOnce,
 		&out.CurrencyLabel, &out.PaymentWindowMin,
+		&out.SupportContact, &out.AdminTgID,
 	); err != nil {
 		return nil, fmt.Errorf("read settings: %w", err)
 	}
@@ -191,6 +200,21 @@ func (s *Store) ListEnabledPlans(ctx context.Context) ([]Plan, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, name, days, gb, device_limit, price_micro_usdt, sort_order, enabled
 		FROM plans WHERE enabled = 1
+		ORDER BY sort_order ASC, price_micro_usdt ASC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list plans: %w", err)
+	}
+	defer rows.Close()
+	return scanPlans(rows)
+}
+
+// ListAllPlans returns every plan, enabled or not. Used by the
+// dashboard plans editor.
+func (s *Store) ListAllPlans(ctx context.Context) ([]Plan, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, name, days, gb, device_limit, price_micro_usdt, sort_order, enabled
+		FROM plans
 		ORDER BY sort_order ASC, price_micro_usdt ASC
 	`)
 	if err != nil {

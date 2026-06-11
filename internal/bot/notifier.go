@@ -49,10 +49,28 @@ func (n *botNotifier) NotifyConfigReady(ctx context.Context, tgID int64, caption
 	return nil
 }
 
-// NotifyOperator just logs at warn level for Phase 2. Routing operator
-// alerts to a configurable Telegram chat is Phase 5 polish — when we
-// add it, the operator's chat ID will live in the `settings` row.
-func (n *botNotifier) NotifyOperator(_ context.Context, message string) error {
+// NotifyOperator logs the alert and, when the operator configured an
+// admin Telegram id (settings.admin_tg_id, read live so dashboard
+// edits apply immediately), DMs it through the bot. Sent as PLAIN TEXT
+// — alerts carry tx hashes and addresses that would trip an HTML/
+// Markdown entity parser. Send failures (typically 403: the admin
+// account never /start-ed the bot) are logged and swallowed: an alert
+// must never break provisioning or the poll loop.
+func (n *botNotifier) NotifyOperator(ctx context.Context, message string) error {
 	slog.Warn("operator alert", "msg", message)
+	st, err := n.bot.deps.Settings.Get(ctx)
+	if err != nil {
+		slog.Error("operator alert: read settings", "err", err)
+		return nil
+	}
+	if st.AdminTgID <= 0 {
+		return nil
+	}
+	if _, err := n.bot.tg.SendMessage(ctx, &tgbot.SendMessageParams{
+		ChatID: st.AdminTgID,
+		Text:   "⚠️ " + message,
+	}); err != nil {
+		slog.Error("operator alert: telegram send", "admin_tg_id", st.AdminTgID, "err", err)
+	}
 	return nil
 }

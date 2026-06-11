@@ -95,6 +95,16 @@ func (c *Client) GetInbound(ctx context.Context, inboundID uint) (cxui.Inbound, 
 	return resp.Obj, nil
 }
 
+// ListInbounds returns every inbound on the panel. The dashboard uses
+// it for the inbound picker after a successful connection test.
+func (c *Client) ListInbounds(ctx context.Context) ([]cxui.Inbound, error) {
+	resp, err := c.raw.GetInbounds(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list inbounds: %w", err)
+	}
+	return resp.Obj, nil
+}
+
 // GetPanelSettings returns the panel-wide settings (used to detect
 // whether the subscription service is enabled, what port/path it uses).
 func (c *Client) GetPanelSettings(ctx context.Context) (*cxui.PanelSettings, error) {
@@ -106,10 +116,16 @@ func (c *Client) GetPanelSettings(ctx context.Context) (*cxui.PanelSettings, err
 }
 
 // DeleteClient removes a client from an inbound by its UUID. Admin use.
+// client3xui's Do never inspects the panel's success flag, so we do —
+// a 200 with success=false (e.g. unknown client) must not read as a
+// silent success to callers that care.
 func (c *Client) DeleteClient(ctx context.Context, inboundID uint, uuid string) error {
-	_, err := c.raw.DeleteClient(ctx, inboundID, uuid)
+	resp, err := c.raw.DeleteClient(ctx, inboundID, uuid)
 	if err != nil {
 		return fmt.Errorf("delete client %s: %w", uuid, err)
+	}
+	if resp != nil && !resp.Success {
+		return fmt.Errorf("delete client %s: panel: %s", uuid, resp.Msg)
 	}
 	return nil
 }

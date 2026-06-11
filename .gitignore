@@ -12,9 +12,12 @@
 *.sqlite
 *.sqlite-*
 
-# Frontend
+# Frontend. dist is ignored EXCEPT the committed placeholder
+# index.html that keeps `go build` (go:embed) working without Node —
+# a dir pattern can't be negated for children, hence the /* form.
 web/node_modules/
-web/dist/
+web/dist/*
+!web/dist/index.html
 web/.vite/
 
 # Editor / OS
@@ -26,3 +29,5 @@ Thumbs.db
 # Test artifacts
 coverage.out
 *.test
+cookies.txt
+*.cookies

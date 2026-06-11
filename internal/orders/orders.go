@@ -143,6 +143,36 @@ func (r *Repo) FindPendingByAmount(ctx context.Context, networkID int64, amountM
 	return o, err
 }
 
+// FindExpiredByAmount finds the most recent EXPIRED order on
+// `networkID` whose expected amount equals `amountMicro`. The watcher
+// uses it to flag late payments (tx confirmed after the payment window
+// closed) for operator review — strict policy: late payments are never
+// auto-provisioned. Returns ErrNoMatch when no expired order carries
+// that amount. Multiple hits are possible here (the partial unique
+// index only covers pending), so we take the newest.
+func (r *Repo) FindExpiredByAmount(ctx context.Context, networkID int64, amountMicro int64) (*Order, error) {
+	row := r.db.QueryRowContext(ctx, `
+		SELECT id, user_id, plan_id, network_id, status,
+		       price_micro_usdt, expected_micro_usdt, pay_to_address,
+		       COALESCE(tx_hash, ''), paid_at, expires_at, created_at
+		FROM orders
+		WHERE network_id = ? AND expected_micro_usdt = ? AND status = 'expired'
+		ORDER BY id DESC
+		LIMIT 1`, networkID, amountMicro)
+	o, err := scanOrder(row)
+	if errors.Is(err, ErrNotFound) {
+		return nil, ErrNoMatch
+	}
+	return o, err
+}
+
+// FormatMicroUSDT renders an integer micro-USDT value as a 6-decimal
+// human-readable string, e.g. 2500004 → "2.500004". No trailing-zero
+// trim: the exact precision is the payment-matching signature.
+func FormatMicroUSDT(v int64) string {
+	return fmt.Sprintf("%d.%06d", v/1_000_000, v%1_000_000)
+}
+
 // MarkPaidWithSeenTx atomically:
 //  1. Records the tx in seen_tx (PK network_id, tx_hash). If the row
 //     already exists we treat the payment as already processed and
@@ -240,6 +270,40 @@ func (r *Repo) ExpirePending(ctx context.Context) (int64, error) {
 	}
 	n, _ := res.RowsAffected()
 	return n, nil
+}
+
+// ListStuckPaid returns ids of orders sitting in 'paid' longer than
+// olderThan — payment confirmed but provisioning failed (panel down,
+// transient error). The watcher's retry sweeper feeds them back into
+// the idempotent Provisioner. Oldest first, capped at limit.
+//
+// The cutoff is computed SQLite-side (datetime('now', '-N seconds'))
+// so both comparison operands share CURRENT_TIMESTAMP's canonical
+// 'YYYY-MM-DD HH:MM:SS' UTC format — binding a Go time.Time here would
+// compare a differently-formatted string lexicographically.
+func (r *Repo) ListStuckPaid(ctx context.Context, olderThan time.Duration, limit int) ([]int64, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id FROM orders
+		WHERE status = 'paid'
+		  AND paid_at IS NOT NULL
+		  AND paid_at <= datetime('now', ?)
+		ORDER BY paid_at ASC, id ASC
+		LIMIT ?`,
+		fmt.Sprintf("-%d seconds", int64(olderThan.Seconds())), limit)
+	if err != nil {
+		return nil, fmt.Errorf("list stuck paid: %w", err)
+	}
+	defer rows.Close()
+
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan stuck paid: %w", err)
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 // LatestSeenBlockTs returns the highest block_ts recorded in seen_tx

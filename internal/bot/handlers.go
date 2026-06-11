@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	tgbot "github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 
+	"github.com/AmirDezyani/xui-seller/internal/settings"
 	"github.com/AmirDezyani/xui-seller/internal/xui"
 )
 
@@ -60,7 +62,15 @@ func (b *Bot) handleTrial(ctx context.Context, _ *tgbot.Bot, update *models.Upda
 		})
 	}()
 
-	if !b.deps.Config.TrialEnabled {
+	// Trial settings come from the live settings row so dashboard edits
+	// apply to the next tap without a restart.
+	st, err := b.deps.Settings.Get(ctx)
+	if err != nil {
+		slog.Error("read settings on trial", "err", err)
+		b.sendText(ctx, chatID, b.loc.T("errors.generic"))
+		return
+	}
+	if !st.TrialEnabled {
 		b.sendText(ctx, chatID, b.loc.T("trial.disabled"))
 		return
 	}
@@ -72,7 +82,7 @@ func (b *Bot) handleTrial(ctx context.Context, _ *tgbot.Bot, update *models.Upda
 		return
 	}
 
-	if b.deps.Config.TrialOncePerUser {
+	if st.TrialOncePerUser {
 		if err := claimTrial(ctx, b.deps.DB, user.ID); err != nil {
 			if errors.Is(err, ErrTrialAlreadyClaimed) {
 				b.sendText(ctx, chatID, b.loc.T("trial.already_claimed"))
@@ -88,7 +98,7 @@ func (b *Bot) handleTrial(ctx context.Context, _ *tgbot.Bot, update *models.Upda
 	// take a few seconds with retries).
 	b.sendText(ctx, chatID, b.loc.T("trial.provisioning"))
 
-	if err := b.provisionTrialAndDeliver(ctx, chatID, user); err != nil {
+	if err := b.provisionTrialAndDeliver(ctx, chatID, user, st); err != nil {
 		slog.Error("provision trial", "user_id", user.ID, "err", err)
 		b.sendText(ctx, chatID, b.loc.T("trial.failed"))
 		return
@@ -97,9 +107,12 @@ func (b *Bot) handleTrial(ctx context.Context, _ *tgbot.Bot, update *models.Upda
 
 // provisionTrialAndDeliver runs the steps that can fail: 3x-ui call,
 // VLESS link build, DB insert, message + photo. Each step is logged on
-// failure with the user_id so the operator can correlate.
-func (b *Bot) provisionTrialAndDeliver(ctx context.Context, chatID int64, user userRow) error {
-	cfg := b.deps.Config
+// failure with the user_id so the operator can correlate. Trial size,
+// duration, and the target inbound come from the live settings row.
+func (b *Bot) provisionTrialAndDeliver(ctx context.Context, chatID int64, user userRow, st *settings.Settings) error {
+	if st.XUIInboundID == 0 {
+		return fmt.Errorf("xui_inbound_id not set in settings")
+	}
 	email, err := xui.NewEmail(user.TgID)
 	if err != nil {
 		return fmt.Errorf("new email: %w", err)
@@ -113,14 +126,14 @@ func (b *Bot) provisionTrialAndDeliver(ctx context.Context, chatID int64, user u
 		return fmt.Errorf("new subid: %w", err)
 	}
 
-	totalBytes := uint64(cfg.TrialGB) * 1024 * 1024 * 1024
+	totalBytes := uint64(st.TrialGB) * 1024 * 1024 * 1024
 	var expiryMillis uint64
-	if cfg.TrialDays > 0 {
-		expiryMillis = uint64(nowUnixMillis()) + uint64(cfg.TrialDays)*86_400_000
+	if st.TrialDays > 0 {
+		expiryMillis = uint64(nowUnixMillis()) + uint64(st.TrialDays)*86_400_000
 	}
 
 	result, err := b.deps.XUI.Provision(ctx, xui.ProvisionParams{
-		InboundID:    cfg.InboundID,
+		InboundID:    uint(st.XUIInboundID),
 		UUID:         uuid,
 		Email:        email,
 		SubID:        subID,
@@ -136,8 +149,8 @@ func (b *Bot) provisionTrialAndDeliver(ctx context.Context, chatID int64, user u
 	// Prefer subscription URL when a sub path is configured; otherwise
 	// build a raw vless link from the inbound.
 	link := ""
-	if cfg.SubPath != "" {
-		link = b.deps.XUI.SubscriptionLink(cfg.SubPath, result.SubID)
+	if b.deps.Config.SubPath != "" {
+		link = b.deps.XUI.SubscriptionLink(b.deps.Config.SubPath, result.SubID)
 	}
 	if link == "" {
 		raw, vlErr := b.deps.XUI.VLESSLink(result.Inbound, result.UUID, b.linkRemark("trial"))
@@ -150,18 +163,18 @@ func (b *Bot) provisionTrialAndDeliver(ctx context.Context, chatID int64, user u
 	if err := insertConfig(
 		ctx, b.deps.DB, user.ID, "trial",
 		result.Email, result.UUID, result.SubID, link,
-		int64(expiryMillis), int64(cfg.TrialGB),
+		int64(expiryMillis), int64(st.TrialGB),
 	); err != nil {
 		return fmt.Errorf("insert config: %w", err)
 	}
 
 	// Send the summary, link as a code block, and the QR photo.
-	dataLabel := b.loc.T("unit.gb", cfg.TrialGB)
-	if cfg.TrialGB == 0 {
+	dataLabel := b.loc.T("unit.gb", st.TrialGB)
+	if st.TrialGB == 0 {
 		dataLabel = b.loc.T("unit.unlimited")
 	}
-	expiryLabel := b.loc.T("unit.days", cfg.TrialDays)
-	if cfg.TrialDays == 0 {
+	expiryLabel := b.loc.T("unit.days", st.TrialDays)
+	if st.TrialDays == 0 {
 		expiryLabel = b.loc.T("unit.never_expires")
 	}
 	body := b.loc.T("trial.success", dataLabel, expiryLabel) + "\n\n<code>" + escapeHTML(link) + "</code>"
@@ -190,34 +203,94 @@ func (b *Bot) provisionTrialAndDeliver(ctx context.Context, chatID int64, user u
 	return nil
 }
 
-// handleMyConfigs and handleSupport remain placeholders; buy is
-// implemented in buy.go.
-
+// handleMyConfigs lists the user's active configs with live usage from
+// the panel's ClientStats. Panel problems degrade to a DB-only listing
+// — this handler never hard-fails because of 3x-ui.
 func (b *Bot) handleMyConfigs(ctx context.Context, _ *tgbot.Bot, update *models.Update) {
-	b.placeholderReply(ctx, update, "my_configs.coming_soon")
-}
-
-func (b *Bot) handleSupport(ctx context.Context, _ *tgbot.Bot, update *models.Update) {
-	b.placeholderReply(ctx, update, "support.placeholder")
-}
-
-func (b *Bot) placeholderReply(ctx context.Context, update *models.Update, key string) {
 	cb := update.CallbackQuery
 	if cb == nil {
 		return
 	}
-	_, _ = b.tg.AnswerCallbackQuery(ctx, &tgbot.AnswerCallbackQueryParams{
-		CallbackQueryID: cb.ID,
-	})
-	b.sendText(ctx, cb.Message.Message.Chat.ID, b.loc.T(key))
+	chatID := cb.Message.Message.Chat.ID
+	b.ackCallback(ctx, cb.ID)
+
+	user, err := upsertUser(ctx, b.deps.DB, cb.From.ID, cb.From.Username, "fa")
+	if err != nil {
+		slog.Error("upsert user on my-configs", "tg_id", cb.From.ID, "err", err)
+		b.sendText(ctx, chatID, b.loc.T("errors.generic"))
+		return
+	}
+
+	rows, err := listActiveConfigs(ctx, b.deps.DB, user.ID, myConfigsLimit+1)
+	if err != nil {
+		slog.Error("list configs", "user_id", user.ID, "err", err)
+		b.sendText(ctx, chatID, b.loc.T("errors.generic"))
+		return
+	}
+	if len(rows) == 0 {
+		b.sendText(ctx, chatID, b.loc.T("my_configs.none"))
+		return
+	}
+
+	// Live usage is best-effort: any failure leaves usage == nil and
+	// the summary renders without usage lines plus an offline footer.
+	var usage map[string]int64
+	if st, err := b.deps.Settings.Get(ctx); err != nil {
+		slog.Warn("my-configs: read settings", "err", err)
+	} else if st.XUIInboundID != 0 {
+		statsCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		inbound, err := b.deps.XUI.GetInbound(statsCtx, uint(st.XUIInboundID))
+		cancel()
+		if err != nil {
+			slog.Warn("my-configs: panel unreachable; sending DB-only listing", "err", err)
+		} else {
+			usage = usageByEmail(inbound.ClientStats)
+		}
+	}
+
+	body := buildConfigsSummary(rows, usage, nowUnixMillis(), b.loc, myConfigsLimit)
+	if _, err := b.tg.SendMessage(ctx, &tgbot.SendMessageParams{
+		ChatID:    chatID,
+		Text:      body,
+		ParseMode: models.ParseModeHTML,
+	}); err != nil {
+		slog.Error("send my-configs", "chat_id", chatID, "err", err)
+	}
+}
+
+// handleSupport shows the operator-configured contact, falling back to
+// the generic message when unset. Sent as PLAIN TEXT deliberately:
+// support_contact is operator-entered free text — keeping it out of
+// HTML parse mode makes injection a non-issue, and Telegram auto-links
+// @handles and URLs in plain text anyway.
+func (b *Bot) handleSupport(ctx context.Context, _ *tgbot.Bot, update *models.Update) {
+	cb := update.CallbackQuery
+	if cb == nil {
+		return
+	}
+	chatID := cb.Message.Message.Chat.ID
+	b.ackCallback(ctx, cb.ID)
+
+	st, err := b.deps.Settings.Get(ctx)
+	if err != nil || st.SupportContact == "" {
+		b.sendText(ctx, chatID, b.loc.T("support.placeholder"))
+		return
+	}
+	b.sendText(ctx, chatID, b.loc.T("support.contact", st.SupportContact))
 }
 
 // sendMenu sends the welcome/menu text with the main inline keyboard.
-// Buttons that depend on operator config (trial enabled, etc.) are
-// conditionally included.
+// Buttons that depend on operator settings (trial enabled, etc.) are
+// read live so dashboard edits show on the next /start.
 func (b *Bot) sendMenu(ctx context.Context, chatID int64, text string) {
+	trialEnabled := false
+	if st, err := b.deps.Settings.Get(ctx); err != nil {
+		slog.Error("read settings for menu", "err", err)
+	} else {
+		trialEnabled = st.TrialEnabled
+	}
 	rows := [][]models.InlineKeyboardButton{}
-	if b.deps.Config.TrialEnabled {
+	if trialEnabled {
 		rows = append(rows, []models.InlineKeyboardButton{
 			{Text: b.loc.T("menu.trial"), CallbackData: "menu:trial"},
 		})

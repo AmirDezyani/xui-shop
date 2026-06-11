@@ -133,6 +133,90 @@ func TestFindPendingByAmount(t *testing.T) {
 	}
 }
 
+func TestFindExpiredByAmount(t *testing.T) {
+	ctx := context.Background()
+	conn := newTestDB(t)
+	userID, planID, networkID := seedFixtures(t, conn)
+	r := New(conn)
+
+	mkExpired := func() *Order {
+		t.Helper()
+		o, err := r.Create(ctx, CreateInput{
+			UserID: userID, PlanID: planID, NetworkID: networkID,
+			PriceMicroUSDT: 2_500_000, PayToAddress: "TWalletXXX",
+			PaymentWindow: 30 * time.Minute,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := conn.Exec(`UPDATE orders SET status = 'expired' WHERE id = ?`, o.ID); err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+
+	first := mkExpired()
+
+	found, err := r.FindExpiredByAmount(ctx, networkID, first.ExpectedMicroUSDT)
+	if err != nil {
+		t.Fatalf("FindExpiredByAmount: %v", err)
+	}
+	if found.ID != first.ID {
+		t.Errorf("wrong order: got %d, want %d", found.ID, first.ID)
+	}
+
+	// A pending order with the same amount must NOT come back from the
+	// expired lookup. (Same amount is legal now that first is expired —
+	// the partial unique index only covers pending rows.)
+	pending, err := r.Create(ctx, CreateInput{
+		UserID: userID, PlanID: planID, NetworkID: networkID,
+		PriceMicroUSDT: 2_500_000, PayToAddress: "TWalletXXX",
+		PaymentWindow: 30 * time.Minute,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`UPDATE orders SET expected_micro_usdt = ? WHERE id = ?`, first.ExpectedMicroUSDT, pending.ID); err != nil {
+		t.Fatal(err)
+	}
+	found, err = r.FindExpiredByAmount(ctx, networkID, first.ExpectedMicroUSDT)
+	if err != nil || found.ID != first.ID {
+		t.Errorf("expired lookup leaked a pending order: %+v %v", found, err)
+	}
+
+	// Two expired orders with the same amount → newest wins.
+	second := mkExpired()
+	if _, err := conn.Exec(`UPDATE orders SET expected_micro_usdt = ? WHERE id = ?`, first.ExpectedMicroUSDT, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	found, err = r.FindExpiredByAmount(ctx, networkID, first.ExpectedMicroUSDT)
+	if err != nil || found.ID != second.ID {
+		t.Errorf("want newest expired (%d), got %+v %v", second.ID, found, err)
+	}
+
+	// Unknown amount → ErrNoMatch.
+	if _, err := r.FindExpiredByAmount(ctx, networkID, 42); !errors.Is(err, ErrNoMatch) {
+		t.Errorf("want ErrNoMatch, got %v", err)
+	}
+}
+
+func TestFormatMicroUSDT(t *testing.T) {
+	cases := []struct {
+		in   int64
+		want string
+	}{
+		{2_500_004, "2.500004"},
+		{1_000_000, "1.000000"},
+		{999, "0.000999"},
+		{0, "0.000000"},
+	}
+	for _, tc := range cases {
+		if got := FormatMicroUSDT(tc.in); got != tc.want {
+			t.Errorf("FormatMicroUSDT(%d) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestMarkPaidWithSeenTx_HappyAndIdempotent(t *testing.T) {
 	ctx := context.Background()
 	conn := newTestDB(t)
@@ -237,6 +321,57 @@ func TestExpirePending_BulkSweep(t *testing.T) {
 	freshAfter, _ := r.Get(ctx, fresh.ID)
 	if freshAfter.Status != "pending" {
 		t.Errorf("fresh order got swept: %+v", freshAfter)
+	}
+}
+
+func TestListStuckPaid(t *testing.T) {
+	ctx := context.Background()
+	conn := newTestDB(t)
+	userID, planID, networkID := seedFixtures(t, conn)
+	r := New(conn)
+
+	mk := func() *Order {
+		t.Helper()
+		o, err := r.Create(ctx, CreateInput{
+			UserID: userID, PlanID: planID, NetworkID: networkID,
+			PriceMicroUSDT: 2_500_000, PayToAddress: "TWalletXXX",
+			PaymentWindow: 30 * time.Minute,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	set := func(id int64, status, paidAtExpr string) {
+		t.Helper()
+		if _, err := conn.Exec(
+			`UPDATE orders SET status = ?, paid_at = `+paidAtExpr+` WHERE id = ?`, status, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	stuck := mk()
+	set(stuck.ID, "paid", `datetime('now', '-10 minutes')`)
+	fresh := mk()
+	set(fresh.ID, "paid", `CURRENT_TIMESTAMP`) // inside the grace window
+	done := mk()
+	set(done.ID, "provisioned", `datetime('now', '-10 minutes')`)
+	_ = mk() // stays pending, no paid_at
+
+	got, err := r.ListStuckPaid(ctx, 2*time.Minute, 10)
+	if err != nil {
+		t.Fatalf("ListStuckPaid: %v", err)
+	}
+	if len(got) != 1 || got[0] != stuck.ID {
+		t.Fatalf("want exactly [%d], got %v", stuck.ID, got)
+	}
+
+	// Limit: a second old-paid order; oldest wins.
+	older := mk()
+	set(older.ID, "paid", `datetime('now', '-20 minutes')`)
+	got, err = r.ListStuckPaid(ctx, 2*time.Minute, 1)
+	if err != nil || len(got) != 1 || got[0] != older.ID {
+		t.Fatalf("limit/order wrong: %v %v", got, err)
 	}
 }
 

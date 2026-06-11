@@ -33,9 +33,11 @@ func (m Mode) Valid() bool {
 // Config is the resolved configuration. Field names mirror the env vars
 // so log output and code stay searchable.
 //
-// Phase 1 is config-file driven: bot, xui, and trial settings come from
-// the environment. Phase 3 moves them to the `settings` DB row, edited
-// from the dashboard; env vars then become optional overrides.
+// From Phase 3 the `settings` DB row (dashboard-edited) is the source
+// of truth for bot/xui/trial fields; the env values here act as a
+// ONE-TIME seed on the first boot against a database (see
+// settings.SeedFromEnv) and are ignored afterwards. DB/listen/operator
+// bootstrap and logging remain env-only.
 type Config struct {
 	DatabaseDriver   string // "sqlite" | "postgres"
 	DatabaseDSN      string
@@ -62,6 +64,12 @@ type Config struct {
 	TrialDays        int  // 0 = unlimited time
 	TrialGB          int  // 0 = unlimited data
 	TrialOncePerUser bool
+
+	// Supervised reports that a supervisor (Docker restart policy,
+	// systemd Restart=) revives the process after exit. Set by
+	// docker-compose (XUI_SUPERVISED=1); enables POST /api/restart.
+	// Runtime-environment fact — never seeded into the settings DB.
+	Supervised bool
 }
 
 // Load reads the environment (optionally seeded from .env) and returns a
@@ -96,6 +104,8 @@ func Load(mode Mode) (*Config, error) {
 		TrialDays:        getenvInt("TRIAL_DAYS", 3),
 		TrialGB:          getenvInt("TRIAL_GB", 1),
 		TrialOncePerUser: getenvBool("TRIAL_ONCE_PER_USER", true),
+
+		Supervised: getenvBool("XUI_SUPERVISED", false),
 	}
 	if err := c.validate(mode); err != nil {
 		return nil, err
@@ -103,10 +113,12 @@ func Load(mode Mode) (*Config, error) {
 	return c, nil
 }
 
-// validate enforces per-mode required fields. Phase 0 requires only the
-// DB; later phases will add their own checks (bot token from settings
-// table, etc.). Operator credentials are required everywhere so the
-// first-run bootstrap can seed the operator row.
+// validate enforces per-mode required fields. From Phase 3 the env is
+// only a first-boot seed — bot token, 3x-ui creds, and the operator
+// account may equally come from the database (dashboard edits /
+// existing operator row), so they are no longer hard-required here.
+// main.go checks the EFFECTIVE (DB-resolved) config per mode and
+// degrades gracefully or fails with a dashboard-aware message.
 func (c *Config) validate(mode Mode) error {
 	var missing []string
 	if c.DatabaseDSN == "" {
@@ -117,35 +129,9 @@ func (c *Config) validate(mode Mode) error {
 	default:
 		return fmt.Errorf("DATABASE_DRIVER must be 'sqlite' or 'postgres', got %q", c.DatabaseDriver)
 	}
-	if c.OperatorUsername == "" {
-		missing = append(missing, "OPERATOR_USERNAME")
-	}
-	if c.OperatorPassword == "" {
-		missing = append(missing, "OPERATOR_PASSWORD")
-	}
 	if mode == ModeAPI || mode == ModeAll {
 		if c.ListenAddr == "" {
 			missing = append(missing, "LISTEN_ADDR")
-		}
-	}
-	if mode == ModeBot || mode == ModeAll {
-		if c.BotToken == "" {
-			missing = append(missing, "BOT_TOKEN")
-		}
-	}
-	if mode == ModeBot || mode == ModeAll || mode == ModeWatcher {
-		// Watcher needs xui too — it's what provisions on payment.
-		if c.XUIBaseURL == "" {
-			missing = append(missing, "XUI_BASE_URL")
-		}
-		if c.XUIUsername == "" {
-			missing = append(missing, "XUI_USERNAME")
-		}
-		if c.XUIPassword == "" {
-			missing = append(missing, "XUI_PASSWORD")
-		}
-		if c.XUIInboundID == 0 {
-			missing = append(missing, "XUI_INBOUND_ID")
 		}
 	}
 	if len(missing) > 0 {

@@ -57,6 +57,16 @@ func TestMigrate_AppliesOnceAndIsIdempotent(t *testing.T) {
 		t.Errorf("TRC20 seed missing: %v", err)
 	}
 
+	// BEP-20 seed (0003): disabled, 18 decimals, 15 confs.
+	var bepEnabled, bepDecimals, bepConfs int
+	if err := db.QueryRowContext(ctx,
+		`SELECT enabled, decimals, required_confs FROM payment_networks WHERE code='BEP20'`,
+	).Scan(&bepEnabled, &bepDecimals, &bepConfs); err != nil {
+		t.Errorf("BEP20 seed missing: %v", err)
+	} else if bepEnabled != 0 || bepDecimals != 18 || bepConfs != 15 {
+		t.Errorf("BEP20 seed wrong: enabled=%d decimals=%d confs=%d", bepEnabled, bepDecimals, bepConfs)
+	}
+
 	// Partial unique index should exist and be scoped per network.
 	var idxCount int
 	if err := db.QueryRowContext(ctx,

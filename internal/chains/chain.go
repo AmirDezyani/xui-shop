@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"sync"
 )
 
@@ -134,3 +135,34 @@ func sortStrings(s []string) {
 // ErrUnknownCode is returned by New when a network code isn't registered.
 // Wrapped with fmt.Errorf("%w: %q", ErrUnknownCode, code) at the call site.
 var ErrUnknownCode = errors.New("unknown network code")
+
+// NormalizeToMicro converts a raw integer base-unit value (a decimal
+// string with `decimals` fractional digits) into micro-USDT (6
+// fractional digits). This is the ONLY normalization path watchers may
+// use: math/big is mandatory because 18-decimal chains overflow int64
+// above ~9.22 tokens (1e19 > MaxInt64) — a strconv.ParseInt
+// implementation would silently drop large payments as "malformed".
+// Sub-micro precision truncates; results that don't fit int64 are
+// rejected explicitly.
+func NormalizeToMicro(raw string, decimals int) (int64, error) {
+	if raw == "" {
+		return 0, errors.New("empty value")
+	}
+	v, ok := new(big.Int).SetString(raw, 10)
+	if !ok {
+		return 0, fmt.Errorf("parse value %q", raw)
+	}
+	if v.Sign() < 0 {
+		return 0, errors.New("negative value")
+	}
+	switch {
+	case decimals > 6:
+		v.Quo(v, new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals-6)), nil))
+	case decimals < 6:
+		v.Mul(v, new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(6-decimals)), nil))
+	}
+	if !v.IsInt64() {
+		return 0, fmt.Errorf("amount %s micro-USDT overflows int64", v.String())
+	}
+	return v.Int64(), nil
+}

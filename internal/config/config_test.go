@@ -47,8 +47,6 @@ func TestLoad_MissingRequired(t *testing.T) {
 func TestLoad_APIMode_NoBotRequired(t *testing.T) {
 	withClean(t, allEnvKeys, func() {
 		os.Setenv("DATABASE_DSN", "file::memory:")
-		os.Setenv("OPERATOR_USERNAME", "admin")
-		os.Setenv("OPERATOR_PASSWORD", "x")
 		os.Setenv("LISTEN_ADDR", "127.0.0.1:8080")
 		c, err := Load(ModeAPI)
 		if err != nil {
@@ -60,22 +58,23 @@ func TestLoad_APIMode_NoBotRequired(t *testing.T) {
 	})
 }
 
-// Bot-mode (and All-mode) must reject when BOT_TOKEN / XUI creds are missing.
-func TestLoad_BotMode_RequiresBotAndXUI(t *testing.T) {
-	withClean(t, allEnvKeys, func() {
-		os.Setenv("DATABASE_DSN", "file::memory:")
-		os.Setenv("OPERATOR_USERNAME", "admin")
-		os.Setenv("OPERATOR_PASSWORD", "x")
-		_, err := Load(ModeBot)
-		if err == nil {
-			t.Fatal("expected error for missing BOT_TOKEN / XUI_* in bot mode")
-		}
-		for _, want := range []string{"BOT_TOKEN", "XUI_BASE_URL", "XUI_USERNAME", "XUI_PASSWORD", "XUI_INBOUND_ID"} {
-			if !strings.Contains(err.Error(), want) {
-				t.Errorf("error should mention %s, got: %v", want, err)
+// From Phase 3 bot/xui creds may come from the DB settings row, so the
+// env loader must accept a bare environment in every mode (main.go
+// checks the EFFECTIVE config). A fresh install boots with only a DSN.
+func TestLoad_BareEnvAcceptedInAllModes(t *testing.T) {
+	for _, mode := range []Mode{ModeBot, ModeWatcher, ModeAll, ModeAPI} {
+		withClean(t, allEnvKeys, func() {
+			os.Setenv("DATABASE_DSN", "file::memory:")
+			// LISTEN_ADDR has a default, so api/all pass without it too.
+			c, err := Load(mode)
+			if err != nil {
+				t.Fatalf("Load(%s) with bare env: %v", mode, err)
 			}
-		}
-	})
+			if c.BotToken != "" || c.XUIBaseURL != "" {
+				t.Errorf("bot/xui fields should be empty, got %+v", c)
+			}
+		})
+	}
 }
 
 func TestLoad_OK(t *testing.T) {
@@ -130,6 +129,24 @@ func TestLoad_BoolParsing(t *testing.T) {
 		}
 		if c.TrialOncePerUser {
 			t.Errorf("TRIAL_ONCE_PER_USER=off should be false")
+		}
+	})
+}
+
+func TestLoad_SupervisedFlag(t *testing.T) {
+	withClean(t, append([]string{"XUI_SUPERVISED"}, allEnvKeys...), func() {
+		os.Setenv("DATABASE_DSN", "x")
+		c, err := Load(ModeAPI)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Supervised {
+			t.Errorf("Supervised default should be false")
+		}
+		os.Setenv("XUI_SUPERVISED", "1")
+		c, _ = Load(ModeAPI)
+		if !c.Supervised {
+			t.Errorf("XUI_SUPERVISED=1 should set Supervised")
 		}
 	})
 }
