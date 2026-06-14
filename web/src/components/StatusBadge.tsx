@@ -1,17 +1,23 @@
-const palette: Record<string, string> = {
-  pending: "bg-warn/15 text-warn border-warn/40",
-  paid: "bg-accent/15 text-accent border-accent/40",
-  provisioned: "bg-ok/15 text-ok border-ok/40",
-  expired: "bg-edge/40 text-ink-dim border-edge",
-  failed: "bg-bad/15 text-bad border-bad/40",
-  trial: "bg-warn/15 text-warn border-warn/40",
-  active: "bg-ok/15 text-ok border-ok/40",
-  revoked: "bg-bad/15 text-bad border-bad/40",
+import { Badge, type BadgeTone } from "./ds/Badge";
+
+// Product status → semantic tone. Labels come from the CALLER via i18n
+// (never hardcoded English — the design's tone mapping is kept, its
+// label table is not).
+const TONES: Record<string, BadgeTone> = {
+  pending: "warn",
+  paid: "info",
+  provisioned: "ok",
+  expired: "neutral",
+  failed: "bad",
+  trial: "info",
+  active: "ok",
+  revoked: "bad",
 };
 
 export function StatusBadge({ kind, label }: { kind: string; label: string }) {
-  const cls = palette[kind] ?? "bg-edge/40 text-ink-dim border-edge";
   return (
-    <span className={`inline-block rounded-full border px-2 py-0.5 text-xs whitespace-nowrap ${cls}`}>{label}</span>
+    <Badge tone={TONES[kind] ?? "neutral"} dot>
+      {label}
+    </Badge>
   );
 }

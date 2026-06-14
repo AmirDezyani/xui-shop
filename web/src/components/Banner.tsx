@@ -3,6 +3,8 @@ import { useRestartApp, useStatus } from "../api/queries";
 import { useT } from "../i18n";
 import { useRestartRequired } from "../lib/restart";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { Button } from "./ds/Button";
+import { Icon } from "./ds/Icon";
 import { Spinner } from "./Spinner";
 
 // waitForComeback polls /api/health until the NEW process answers,
@@ -31,8 +33,8 @@ async function waitForComeback(): Promise<void> {
   }
 }
 
-// Sticky, server-authoritative restart banner. When the process runs
-// under a supervisor (Docker/systemd — /api/status.supervised) it
+// Sticky, server-authoritative restart banner (kit-banner). When the
+// process runs supervised (Docker/systemd — /api/status.supervised) it
 // offers a one-click restart; otherwise it keeps the manual hint. The
 // flag clears itself on the first fetch after a real restart.
 export function RestartBanner() {
@@ -49,26 +51,27 @@ export function RestartBanner() {
 
   if (restarting) {
     return (
-      <div className="flex items-center gap-3 border-b border-warn/40 bg-warn/10 px-4 py-2 text-sm text-warn">
-        <Spinner />
-        {t("banner.restarting")}
+      <div className="kit-banner">
+        <span className="kit-banner__msg">
+          <Spinner />
+          <span>{t("banner.restarting")}</span>
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-warn/40 bg-warn/10 px-4 py-2 text-sm text-warn">
-      <span>
-        {t("banner.restart")} {!supervised && t("banner.restart_manual_hint")}
+    <div className="kit-banner">
+      <span className="kit-banner__msg">
+        <Icon name="alert-triangle" size={16} />
+        <span>
+          <strong>{t("banner.restart")}</strong> {!supervised && t("banner.restart_manual_hint")}
+        </span>
       </span>
       {supervised && (
-        <button
-          type="button"
-          onClick={() => setConfirming(true)}
-          className="ms-auto rounded-md border border-warn/50 px-3 py-1 font-bold transition-colors hover:bg-warn/20"
-        >
+        <Button variant="secondary" size="sm" icon="power" onClick={() => setConfirming(true)}>
           {t("banner.restart_now")}
-        </button>
+        </Button>
       )}
 
       <ConfirmDialog
@@ -81,7 +84,6 @@ export function RestartBanner() {
           try {
             await restart.mutateAsync();
           } catch {
-            // 409/500 — fall through; the page state still tells the truth.
             setConfirming(false);
             return;
           }

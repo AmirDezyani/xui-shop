@@ -6,8 +6,10 @@ export interface Column<T> {
   key: string;
   header: ReactNode;
   render: (row: T) => ReactNode;
-  /** extra classes on the cell, e.g. "font-mono" */
+  /** extra classes on the cell, e.g. "mono" */
   className?: string;
+  align?: "start" | "end" | "center";
+  width?: string;
 }
 
 interface DataTableProps<T> {
@@ -20,15 +22,18 @@ interface DataTableProps<T> {
   expandedKey?: string | number | null;
 }
 
+// DataTable — the console's primary table (xs-table). Generic columns
+// with optional cell renderers; flat i18n empty state; an optional
+// per-row expansion panel (Users).
 export function DataTable<T>({ columns, rows, rowKey, loading, renderExpanded, expandedKey }: DataTableProps<T>) {
   const t = useT();
   return (
-    <div className="overflow-x-auto rounded-lg border border-edge">
-      <table className="w-full border-collapse text-sm">
+    <div className="overflow-x-auto">
+      <table className="xs-table">
         <thead>
-          <tr className="border-b border-edge bg-panel text-start">
+          <tr>
             {columns.map((c) => (
-              <th key={c.key} className="px-3 py-2 text-start font-bold text-ink-dim whitespace-nowrap">
+              <th key={c.key} style={{ textAlign: c.align ?? "start", width: c.width }}>
                 {c.header}
               </th>
             ))}
@@ -37,14 +42,14 @@ export function DataTable<T>({ columns, rows, rowKey, loading, renderExpanded, e
         <tbody>
           {loading && rows.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="px-3 py-8 text-center text-ink-dim">
-                <Spinner className="me-2" /> {t("common.loading")}
+              <td colSpan={columns.length} style={{ textAlign: "center", color: "var(--text-ghost)", padding: "var(--space-10)" }}>
+                <Spinner className="me-2 align-middle" /> {t("common.loading")}
               </td>
             </tr>
           )}
           {!loading && rows.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="px-3 py-8 text-center text-ink-dim">
+              <td colSpan={columns.length} style={{ textAlign: "center", color: "var(--text-ghost)", padding: "var(--space-10)" }}>
                 {t("common.empty")}
               </td>
             </tr>
@@ -53,16 +58,16 @@ export function DataTable<T>({ columns, rows, rowKey, loading, renderExpanded, e
             const key = rowKey(row);
             return (
               <Fragment key={key}>
-                <tr className="border-b border-edge/50 last:border-0 hover:bg-panel/60">
+                <tr>
                   {columns.map((c) => (
-                    <td key={c.key} className={`px-3 py-2 align-middle ${c.className ?? ""}`}>
+                    <td key={c.key} className={c.className ?? ""} style={{ textAlign: c.align ?? "start" }}>
                       {c.render(row)}
                     </td>
                   ))}
                 </tr>
                 {renderExpanded && expandedKey === key && (
-                  <tr className="border-b border-edge/50 bg-surface/60">
-                    <td colSpan={columns.length} className="px-4 py-3">
+                  <tr style={{ background: "var(--bg-sunken)" }}>
+                    <td colSpan={columns.length} style={{ padding: "var(--space-4) var(--space-5)" }}>
                       {renderExpanded(row)}
                     </td>
                   </tr>
@@ -77,10 +82,10 @@ export function DataTable<T>({ columns, rows, rowKey, loading, renderExpanded, e
 }
 
 // LTRCell wraps numeric/hash/address content so bidi never reorders it
-// inside an RTL layout.
+// inside an RTL layout. Mono by default (DS .mono = JetBrains, tabular).
 export function LTRCell({ children, mono = true }: { children: ReactNode; mono?: boolean }) {
   return (
-    <span dir="ltr" className={`inline-block ${mono ? "font-mono text-xs" : ""}`}>
+    <span dir="ltr" className={mono ? "mono inline-block text-xs" : "inline-block"}>
       {children}
     </span>
   );

@@ -25,16 +25,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="fixed bottom-4 start-1/2 z-50 flex w-full max-w-md -translate-x-1/2 flex-col gap-2 px-4 ltr:-translate-x-1/2 rtl:translate-x-1/2">
+      <div className="kit-toasts">
         {items.map((t) => (
-          <div
-            key={t.id}
-            className={`rounded-lg border px-4 py-2 text-sm shadow-lg ${
-              t.kind === "ok"
-                ? "border-ok/40 bg-panel text-ok"
-                : "border-bad/40 bg-panel text-bad"
-            }`}
-          >
+          <div key={t.id} className={`kit-toast kit-toast--${t.kind}`}>
             {t.text}
           </div>
         ))}

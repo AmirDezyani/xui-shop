@@ -2,9 +2,10 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { ApiError } from "../api/client";
 import { useLogin } from "../api/queries";
-import { PrimaryButton } from "../components/fields";
+import mark from "../assets/mark.svg";
+import { Button } from "../components/ds/Button";
+import { Icon } from "../components/ds/Icon";
 import { useI18n, useT } from "../i18n";
-import { GlobeIcon } from "../components/icons";
 
 export function Login() {
   const t = useT();
@@ -32,35 +33,58 @@ export function Login() {
     }
   }
 
-  const inputCls =
-    "rounded-md border border-edge bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent font-mono";
-
   return (
-    <div className="grid min-h-screen place-items-center p-4">
-      <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-edge bg-panel p-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-lg font-bold">{t("login.title")}</h1>
-          <button
-            type="button"
-            onClick={() => setLang(lang === "fa" ? "en" : "fa")}
-            className="flex items-center gap-1 text-sm text-ink-dim hover:text-ink"
-          >
-            <GlobeIcon />
-            <span dir="ltr">{lang === "fa" ? "EN" : "فا"}</span>
-          </button>
+    <div className="kit-login">
+      <form className="kit-login__card relative" onSubmit={submit}>
+        <button
+          type="button"
+          onClick={() => setLang(lang === "fa" ? "en" : "fa")}
+          className="xs-iconbtn absolute top-3 end-3"
+          title={lang === "fa" ? "English" : "فارسی"}
+        >
+          <Icon name="globe" size={16} />
+        </button>
+
+        <div className="kit-login__brand">
+          <img src={mark} alt="" />
+          <div className="kit-login__title">{t("login.title")}</div>
+          <div className="kit-login__sub">{t("login.subtitle")}</div>
         </div>
-        <label className="flex flex-col gap-1 text-sm text-ink-dim">
-          {t("login.username")}
-          <input dir="ltr" className={inputCls} value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-ink-dim">
-          {t("login.password")}
-          <input dir="ltr" type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        {error && <p className="text-sm text-bad">{error}</p>}
-        <PrimaryButton type="submit" disabled={login.isPending || !username || !password}>
-          {t("login.submit")}
-        </PrimaryButton>
+
+        <div className="kit-stack" style={{ gap: "var(--space-4)" }}>
+          <div className="xs-field">
+            <label className="xs-field__label" htmlFor="login-user">
+              {t("login.username")}
+            </label>
+            <input
+              id="login-user"
+              dir="ltr"
+              className="xs-input xs-input--mono"
+              value={username}
+              autoComplete="username"
+              autoFocus
+              onChange={(e) => setUsername(e.target.value)}
+            />
+          </div>
+          <div className="xs-field">
+            <label className="xs-field__label" htmlFor="login-pass">
+              {t("login.password")}
+            </label>
+            <input
+              id="login-pass"
+              dir="ltr"
+              type="password"
+              className="xs-input xs-input--mono"
+              value={password}
+              autoComplete="current-password"
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+          {error && <p className="xs-field__error m-0">{error}</p>}
+          <Button variant="primary" block type="submit" disabled={login.isPending || !username || !password}>
+            {t("login.submit")}
+          </Button>
+        </div>
       </form>
     </div>
   );

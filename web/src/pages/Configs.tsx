@@ -3,10 +3,11 @@ import { ApiError } from "../api/client";
 import { useConfigs, useRevokeConfig } from "../api/queries";
 import type { ConfigItem } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { CopyButton } from "../components/CopyButton";
-import { DataTable, LTRCell, type Column } from "../components/DataTable";
-import { GhostButton } from "../components/fields";
-import { PageTitle } from "../components/Layout";
+import { CopyValue } from "../components/CopyValue";
+import { Badge } from "../components/ds/Badge";
+import { Button } from "../components/ds/Button";
+import { Card } from "../components/ds/Card";
+import { DataTable, type Column } from "../components/DataTable";
 import { Pagination } from "../components/Pagination";
 import { StatusBadge } from "../components/StatusBadge";
 import { useToast } from "../components/Toast";
@@ -26,24 +27,19 @@ export function Configs() {
     {
       key: "kind",
       header: t("configs.col_kind"),
-      render: (c) => (
-        <StatusBadge kind={c.kind} label={t(c.kind === "trial" ? "configs.kind.trial" : "configs.kind.paid")} />
-      ),
+      render: (c) => <StatusBadge kind={c.kind} label={t(c.kind === "trial" ? "configs.kind.trial" : "configs.kind.paid")} />,
     },
     {
       key: "user",
       header: t("configs.col_user"),
-      render: (c) => (c.tg_username ? `@${c.tg_username}` : <LTRCell>{c.tg_id}</LTRCell>),
+      render: (c) => (c.tg_username ? <span dir="ltr">@{c.tg_username}</span> : <span dir="ltr">{c.tg_id}</span>),
     },
     {
       key: "email",
       header: t("configs.col_email"),
-      render: (c) => (
-        <span className="inline-flex items-center gap-1.5">
-          <LTRCell>{c.xui_email}</LTRCell>
-          <CopyButton text={c.vless_link} />
-        </span>
-      ),
+      // Shows the identifier; COPIES the vless/subscription link — the
+      // operator's actual hand-out artifact.
+      render: (c) => <CopyValue value={c.vless_link} display={c.xui_email} copyText={c.vless_link} />,
     },
     {
       key: "expiry",
@@ -61,41 +57,48 @@ export function Configs() {
       header: t("configs.col_status"),
       render: (c) =>
         c.revoked_at ? (
-          <StatusBadge kind="revoked" label={t("configs.revoked")} />
+          <Badge tone="bad" dot>
+            {t("configs.revoked")}
+          </Badge>
         ) : (
-          <StatusBadge kind="active" label={t("configs.active")} />
+          <Badge tone="ok" dot>
+            {t("configs.active")}
+          </Badge>
         ),
     },
     {
       key: "actions",
       header: "",
+      align: "end",
       render: (c) =>
-        c.revoked_at ? null : (
-          <GhostButton danger onClick={() => setRevoking(c)}>
+        c.revoked_at ? (
+          <span className="kit-faint">—</span>
+        ) : (
+          <Button variant="danger" size="sm" icon="trash" onClick={() => setRevoking(c)}>
             {t("configs.revoke")}
-          </GhostButton>
+          </Button>
         ),
     },
   ];
 
   return (
-    <div>
-      <PageTitle>{t("configs.title")}</PageTitle>
-      <DataTable columns={columns} rows={configs.data?.items ?? []} rowKey={(c) => c.id} loading={configs.isPending} />
-      <div className="mt-3">
-        <Pagination
-          page={configs.data?.page ?? page}
-          perPage={configs.data?.per_page ?? 50}
-          total={configs.data?.total ?? 0}
-          onPage={setPage}
-        />
-      </div>
+    <>
+      <Card title={t("configs.title")} flush>
+        <DataTable columns={columns} rows={configs.data?.items ?? []} rowKey={(c) => c.id} loading={configs.isPending} />
+      </Card>
+      <Pagination
+        page={configs.data?.page ?? page}
+        perPage={configs.data?.per_page ?? 50}
+        total={configs.data?.total ?? 0}
+        onPage={setPage}
+      />
 
       <ConfirmDialog
         open={revoking !== null}
         title={t("configs.revoke")}
         message={t("configs.revoke_confirm")}
         busy={revoke.isPending}
+        danger
         onCancel={() => setRevoking(null)}
         onConfirm={async () => {
           if (!revoking) return;
@@ -108,6 +111,6 @@ export function Configs() {
           }
         }}
       />
-    </div>
+    </>
   );
 }

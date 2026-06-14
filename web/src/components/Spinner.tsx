@@ -1,7 +1,7 @@
-export function Spinner({ className = "" }: { className?: string }) {
+export function Spinner({ className = "", large = false }: { className?: string; large?: boolean }) {
   return (
     <span
-      className={`inline-block size-4 animate-spin rounded-full border-2 border-edge border-t-accent ${className}`}
+      className={["kit-spinner", large ? "kit-spinner--lg" : "", className].filter(Boolean).join(" ")}
       aria-label="loading"
     />
   );

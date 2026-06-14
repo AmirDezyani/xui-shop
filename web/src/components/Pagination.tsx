@@ -1,5 +1,5 @@
 import { useT } from "../i18n";
-import { GhostButton } from "./fields";
+import { Button } from "./ds/Button";
 
 interface PaginationProps {
   page: number;
@@ -13,15 +13,15 @@ export function Pagination({ page, perPage, total, onPage }: PaginationProps) {
   const pages = Math.max(1, Math.ceil(total / perPage));
   if (pages <= 1) return null;
   return (
-    <div className="flex items-center justify-between gap-3 text-sm text-ink-dim">
-      <span>{t("common.page_of", { page, pages })}</span>
-      <div className="flex gap-2">
-        <GhostButton disabled={page <= 1} onClick={() => onPage(page - 1)}>
+    <div className="kit-between" style={{ marginTop: "var(--space-3)" }}>
+      <span className="kit-faint">{t("common.page_of", { page, pages })}</span>
+      <div className="kit-row" style={{ gap: "var(--space-2)" }}>
+        <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
           {t("common.prev")}
-        </GhostButton>
-        <GhostButton disabled={page >= pages} onClick={() => onPage(page + 1)}>
+        </Button>
+        <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
           {t("common.next")}
-        </GhostButton>
+        </Button>
       </div>
     </div>
   );

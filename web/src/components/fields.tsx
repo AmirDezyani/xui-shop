@@ -1,29 +1,30 @@
-// Plain controlled form fields. No form library: the largest form in
-// the app (Settings) is ~14 flat fields.
+// Form fields — app-typed wrappers (string onChange, Persian digit
+// normalization, write-only secrets) rendering the design system's
+// xs-field / xs-input / xs-select classes. No form library: the
+// largest form in the app (Settings) is ~14 flat fields.
 import { useId, type ReactNode } from "react";
 import { normalizeDigits } from "../lib/digits";
+import { Switch } from "./ds/Switch";
 
 interface FieldProps {
   label: string;
   help?: string;
+  error?: string;
   children: (id: string) => ReactNode;
 }
 
-export function Field({ label, help, children }: FieldProps) {
+export function Field({ label, help, error, children }: FieldProps) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm text-ink-dim">
+    <div className="xs-field">
+      <label htmlFor={id} className="xs-field__label">
         {label}
       </label>
       {children(id)}
-      {help && <p className="text-xs text-ink-dim/80">{help}</p>}
+      {error ? <span className="xs-field__error">{error}</span> : help ? <span className="xs-field__hint">{help}</span> : null}
     </div>
   );
 }
-
-const inputCls =
-  "rounded-md border border-edge bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent disabled:opacity-50";
 
 interface TextFieldProps {
   label: string;
@@ -31,7 +32,8 @@ interface TextFieldProps {
   onChange: (v: string) => void;
   help?: string;
   placeholder?: string;
-  ltr?: boolean; // URLs, tokens, addresses — force LTR + mono
+  /** URLs, tokens, addresses — force LTR + mono */
+  ltr?: boolean;
   type?: string;
 }
 
@@ -42,7 +44,7 @@ export function TextField({ label, value, onChange, help, placeholder, ltr, type
         <input
           id={id}
           type={type}
-          className={`${inputCls} ${ltr ? "font-mono" : ""}`}
+          className={["xs-input", ltr ? "xs-input--mono" : ""].filter(Boolean).join(" ")}
           dir={ltr ? "ltr" : undefined}
           value={value}
           placeholder={placeholder}
@@ -72,7 +74,7 @@ export function SecretField({ label, value, onChange, isSet, setPlaceholder, uns
           id={id}
           type="password"
           autoComplete="new-password"
-          className={`${inputCls} font-mono`}
+          className="xs-input xs-input--mono"
           dir="ltr"
           value={value}
           placeholder={isSet ? setPlaceholder : unsetPlaceholder}
@@ -100,7 +102,7 @@ export function NumField({ label, value, onChange, help, min = 0 }: NumFieldProp
         <input
           id={id}
           inputMode="numeric"
-          className={`${inputCls} font-mono`}
+          className="xs-input xs-input--mono"
           dir="ltr"
           value={String(value)}
           onChange={(e) => {
@@ -119,25 +121,9 @@ interface ToggleProps {
   onChange: (v: boolean) => void;
 }
 
+// Toggle — kept as the app-facing name; renders the DS Switch.
 export function Toggle({ label, checked, onChange }: ToggleProps) {
-  return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 py-1 text-sm">
-      <span>{label}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`relative h-5 w-9 rounded-full transition-colors ${checked ? "bg-accent" : "bg-edge"}`}
-      >
-        <span
-          className={`absolute top-0.5 size-4 rounded-full bg-surface transition-all ${
-            checked ? "start-4.5" : "start-0.5"
-          }`}
-        />
-      </button>
-    </label>
-  );
+  return <Switch checked={checked} onChange={onChange} label={label} />;
 }
 
 interface SelectFieldProps {
@@ -152,7 +138,7 @@ export function SelectField({ label, value, onChange, options, help }: SelectFie
   return (
     <Field label={label} help={help}>
       {(id) => (
-        <select id={id} className={inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
+        <select id={id} className="xs-select" value={value} onChange={(e) => onChange(e.target.value)}>
           {options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -161,55 +147,5 @@ export function SelectField({ label, value, onChange, options, help }: SelectFie
         </select>
       )}
     </Field>
-  );
-}
-
-export function PrimaryButton({
-  children,
-  onClick,
-  disabled,
-  type = "button",
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-  disabled?: boolean;
-  type?: "button" | "submit";
-}) {
-  return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      className="rounded-md bg-accent px-4 py-2 text-sm font-bold text-surface transition-opacity hover:opacity-90 disabled:opacity-40"
-    >
-      {children}
-    </button>
-  );
-}
-
-export function GhostButton({
-  children,
-  onClick,
-  disabled,
-  danger,
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`rounded-md border px-3 py-1.5 text-sm transition-colors disabled:opacity-40 ${
-        danger
-          ? "border-bad/50 text-bad hover:bg-bad/10"
-          : "border-edge text-ink hover:border-accent hover:text-accent"
-      }`}
-    >
-      {children}
-    </button>
   );
 }

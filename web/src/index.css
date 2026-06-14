@@ -1,31 +1,24 @@
+/* Design-system integration — import order is LOAD-BEARING.
+   1. tailwindcss first: establishes the layer order theme,base,components,utilities.
+   2. Self-hosted fonts (no CDN — operators run in censored regions).
+   3. DS tokens UNLAYERED: :root custom props must beat Tailwind's @layer
+      theme defaults, so --font-sans/--font-mono resolve to Vazirmatn /
+      JetBrains Mono everywhere (including Tailwind's own font utilities).
+   4. DS base into layer(base) — after preflight, wins ties.
+   5. DS component + kit classes into layer(components) — Tailwind
+      utilities (layer utilities) can still override for one-off layout. */
 @import "tailwindcss";
-@import "@fontsource/vazirmatn/400.css";
-@import "@fontsource/vazirmatn/700.css";
 
+@import "@fontsource-variable/vazirmatn";
+@import "@fontsource-variable/jetbrains-mono";
+
+@import "./styles/tokens.css";
+@import "./styles/base.css" layer(base);
+@import "./styles/components.css" layer(components);
+@import "./styles/kit.css" layer(components);
+
+/* No Tailwind color utilities: every color comes from the DS tokens.
+   Spacing/typography scales stay available for structural utilities. */
 @theme {
-  --font-sans: "Vazirmatn", system-ui, "Segoe UI", Tahoma, sans-serif;
-  --color-surface: #0f172a;
-  --color-panel: #1e293b;
-  --color-edge: #334155;
-  --color-ink: #e2e8f0;
-  --color-ink-dim: #94a3b8;
-  --color-accent: #38bdf8;
-  --color-ok: #4ade80;
-  --color-warn: #fbbf24;
-  --color-bad: #f87171;
-}
-
-html {
-  background: var(--color-surface);
-  color: var(--color-ink);
-}
-
-body {
-  font-family: var(--font-sans);
-  margin: 0;
-}
-
-/* Native <dialog> backdrop */
-dialog::backdrop {
-  background: rgb(0 0 0 / 0.6);
+  --color-*: initial;
 }

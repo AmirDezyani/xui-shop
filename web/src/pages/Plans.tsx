@@ -3,9 +3,12 @@ import { ApiError } from "../api/client";
 import { useDeletePlan, usePlans, useSavePlan } from "../api/queries";
 import type { Plan, PlanUpsert } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Badge } from "../components/ds/Badge";
+import { Button } from "../components/ds/Button";
+import { Card } from "../components/ds/Card";
+import { IconButton } from "../components/ds/IconButton";
 import { DataTable, LTRCell, type Column } from "../components/DataTable";
-import { Field, GhostButton, NumField, PrimaryButton, TextField, Toggle } from "../components/fields";
-import { PageTitle } from "../components/Layout";
+import { Field, NumField, TextField, Toggle } from "../components/fields";
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toast";
 import { useT } from "../i18n";
@@ -21,7 +24,11 @@ export function Plans() {
   const [deleting, setDeleting] = useState<Plan | null>(null);
 
   const columns: Column<Plan>[] = [
-    { key: "name", header: t("plans.col_name"), render: (p) => p.name },
+    {
+      key: "name",
+      header: t("plans.col_name"),
+      render: (p) => <span style={{ fontWeight: 600, color: "var(--text-strong)" }}>{p.name}</span>,
+    },
     {
       key: "duration",
       header: t("plans.col_duration"),
@@ -32,39 +39,53 @@ export function Plans() {
       header: t("plans.col_data"),
       render: (p) => (p.gb === 0 ? t("common.unlimited") : t("common.gb", { n: p.gb })),
     },
-    { key: "devices", header: t("plans.col_devices"), render: (p) => <LTRCell>{p.device_limit}</LTRCell> },
+    { key: "devices", header: t("plans.col_devices"), align: "end", render: (p) => <LTRCell>{p.device_limit}</LTRCell> },
     {
       key: "price",
       header: t("plans.col_price"),
-      render: (p) => <LTRCell>{microToUsdt(p.price_micro_usdt)} USDT</LTRCell>,
+      align: "end",
+      render: (p) => (
+        <LTRCell>
+          <span style={{ color: "var(--accent-text)", fontWeight: 600 }}>{microToUsdt(p.price_micro_usdt)} USDT</span>
+        </LTRCell>
+      ),
     },
     {
       key: "enabled",
       header: t("plans.col_enabled"),
-      render: (p) => (p.enabled ? t("common.yes") : t("common.no")),
+      render: (p) => (
+        <Badge tone={p.enabled ? "ok" : "neutral"} dot>
+          {p.enabled ? t("common.enabled") : t("common.disabled")}
+        </Badge>
+      ),
     },
     {
       key: "actions",
       header: "",
+      align: "end",
+      width: "84px",
       render: (p) => (
-        <div className="flex gap-2">
-          <GhostButton onClick={() => setEditing(p)}>{t("common.edit")}</GhostButton>
-          <GhostButton danger onClick={() => setDeleting(p)}>
-            {t("common.delete")}
-          </GhostButton>
+        <div className="kit-row" style={{ justifyContent: "flex-end", gap: "var(--space-1)" }}>
+          <IconButton icon="edit" label={t("common.edit")} onClick={() => setEditing(p)} />
+          <IconButton icon="trash" label={t("common.delete")} onClick={() => setDeleting(p)} />
         </div>
       ),
     },
   ];
 
   return (
-    <div>
-      <div className="mb-5 flex items-center justify-between">
-        <PageTitle>{t("plans.title")}</PageTitle>
-        <PrimaryButton onClick={() => setAdding(true)}>{t("plans.add")}</PrimaryButton>
-      </div>
-
-      <DataTable columns={columns} rows={plans.data ?? []} rowKey={(p) => p.id} loading={plans.isPending} />
+    <>
+      <Card
+        title={t("plans.title")}
+        flush
+        actions={
+          <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
+            {t("plans.add")}
+          </Button>
+        }
+      >
+        <DataTable columns={columns} rows={plans.data ?? []} rowKey={(p) => p.id} loading={plans.isPending} />
+      </Card>
 
       {(adding || editing) && (
         <PlanForm
@@ -81,6 +102,7 @@ export function Plans() {
         title={t("common.delete")}
         message={t("plans.delete_confirm", { name: deleting?.name ?? "" })}
         busy={deletePlan.isPending}
+        danger
         onCancel={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
@@ -93,7 +115,7 @@ export function Plans() {
           }
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -114,8 +136,8 @@ function PlanForm({ existing, onClose }: { existing: Plan | null; onClose: () =>
         }
       : { name: "", days: 30, gb: 50, device_limit: 1, sort_order: 0, enabled: true },
   );
-  // Price stays a STRING until submit (PriceInput contract: no floats,
-  // fa digits normalized inside usdtToMicro).
+  // Price stays a STRING until submit (no floats; fa digits normalized
+  // inside usdtToMicro).
   const [price, setPrice] = useState(existing ? microToUsdt(existing.price_micro_usdt) : "");
   const priceMicro = usdtToMicro(price);
   const priceInvalid = price !== "" && priceMicro === null;
@@ -139,15 +161,13 @@ function PlanForm({ existing, onClose }: { existing: Plan | null; onClose: () =>
         <NumField label={t("plans.days")} value={form.days} onChange={(v) => set("days", v)} />
         <NumField label={t("plans.gb")} value={form.gb} onChange={(v) => set("gb", v)} />
         <NumField label={t("plans.device_limit")} value={form.device_limit} onChange={(v) => set("device_limit", v)} min={1} />
-        <Field label={t("plans.price")} help={priceInvalid ? t("plans.price_invalid") : undefined}>
+        <Field label={t("plans.price")} error={priceInvalid ? t("plans.price_invalid") : undefined}>
           {(id) => (
             <input
               id={id}
               inputMode="decimal"
               dir="ltr"
-              className={`rounded-md border bg-surface px-3 py-2 font-mono text-sm outline-none focus:border-accent ${
-                priceInvalid ? "border-bad" : "border-edge"
-              }`}
+              className={["xs-input", "xs-input--mono", priceInvalid ? "xs-input--invalid" : ""].filter(Boolean).join(" ")}
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               placeholder="2.5"
@@ -157,12 +177,14 @@ function PlanForm({ existing, onClose }: { existing: Plan | null; onClose: () =>
         <NumField label={t("networks.sort_order")} value={form.sort_order} onChange={(v) => set("sort_order", v)} />
         <Toggle label={t("common.enabled")} checked={form.enabled} onChange={(v) => set("enabled", v)} />
       </div>
-      <div className="flex justify-end gap-2">
-        <GhostButton onClick={onClose}>{t("common.cancel")}</GhostButton>
-        <PrimaryButton onClick={submit} disabled={savePlan.isPending || !form.name || priceMicro === null || priceMicro <= 0}>
+      <footer className="xs-dialog__footer" style={{ paddingInline: 0, paddingBottom: 0 }}>
+        <Button variant="ghost" onClick={onClose}>
+          {t("common.cancel")}
+        </Button>
+        <Button variant="primary" onClick={submit} disabled={savePlan.isPending || !form.name || priceMicro === null || priceMicro <= 0}>
           {t("common.save")}
-        </PrimaryButton>
-      </div>
+        </Button>
+      </footer>
     </Modal>
   );
 }

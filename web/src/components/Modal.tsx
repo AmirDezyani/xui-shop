@@ -1,7 +1,9 @@
-// Native <dialog> wrapper: free focus trap, ESC, and backdrop.
+// Native <dialog> wrapper: free focus trap, ESC, and backdrop. Styled
+// with the DS xs-dialog classes (the ::backdrop adaptation lives in
+// styles/components.css).
 import { useEffect, useRef, type ReactNode } from "react";
 import { useT } from "../i18n";
-import { XIcon } from "./icons";
+import { IconButton } from "./ds/IconButton";
 
 interface ModalProps {
   open: boolean;
@@ -22,22 +24,15 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
   }, [open]);
 
   return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
-      onCancel={onClose}
-      className="m-auto w-full max-w-lg rounded-xl border border-edge bg-panel p-0 text-ink backdrop:bg-black/60"
-    >
+    <dialog ref={ref} onClose={onClose} onCancel={onClose} className="xs-dialog w-full">
       {open && (
-        <div className="flex flex-col gap-4 p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold">{title}</h2>
-            <button type="button" onClick={onClose} aria-label={t("common.close")} className="text-ink-dim hover:text-ink">
-              <XIcon />
-            </button>
-          </div>
-          {children}
-        </div>
+        <>
+          <header className="xs-dialog__header flex items-center justify-between gap-3">
+            <h2 className="xs-dialog__title">{title}</h2>
+            <IconButton icon="x" label={t("common.close")} onClick={onClose} />
+          </header>
+          <div className="xs-dialog__body">{children}</div>
+        </>
       )}
     </dialog>
   );

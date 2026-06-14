@@ -1,0 +1,62 @@
+/* ============================================================
+   xui-seller · Base layer
+   Minimal reset + element defaults + a handful of utility
+   primitives shared across cards, kits, and specimens.
+   ============================================================ */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: var(--num-tabular);
+}
+
+body {
+  margin: 0;
+  background: var(--bg-app);
+  color: var(--text-body);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--lh-normal);
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text-strong);
+}
+
+/* Custom scrollbar — slim, recedes into the dark ground */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--slate-700) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--slate-700);
+  border-radius: var(--radius-pill);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: var(--slate-600); background-clip: content-box; }
+
+a { color: var(--accent-text); text-decoration: none; }
+a:hover { color: var(--accent-hover); }
+
+code, kbd, samp { font-family: var(--font-mono); }
+
+/* ---- Shared primitives (non-React specimens & kits use these) ---- */
+
+.mono { font-family: var(--font-mono); font-feature-settings: var(--num-tabular); letter-spacing: var(--ls-mono); }
+.tnum { font-feature-settings: var(--num-tabular); }
+.eyebrow {
+  font-size: var(--text-2xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* Truncating a hash/address to a fixed width with ellipsis */
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,0 +1,230 @@
+/* ============================================================
+   xui-seller · Color tokens
+   A dark, layered operator-console palette. The product sells
+   VPN access for USDT crypto, so the primary accent is a
+   confident "tether teal" — money, security, signal. Teal also
+   carries the positive/success meaning (paid, active, revenue),
+   keeping the semantic set small and unambiguous.
+   ============================================================ */
+
+:root {
+  /* ---- Base neutrals (cool slate, near-black at the floor) ---- */
+  --slate-950: #070a10;
+  --slate-925: #0a0e15;
+  --slate-900: #0d121b;
+  --slate-850: #11161f;
+  --slate-800: #161d28;
+  --slate-750: #1c2531;
+  --slate-700: #232e3d;
+  --slate-650: #2c3848;
+  --slate-600: #3a4759;
+  --slate-500: #4f5e72;
+  --slate-400: #6c7b90;
+  --slate-300: #8b99ac;
+  --slate-200: #aab6c6;
+  --slate-100: #cdd6e1;
+  --slate-50:  #e9eef4;
+  --white:     #f4f7fb;
+
+  /* ---- Tether-teal accent (primary + positive) ---- */
+  --teal-700: #0c5c4b;
+  --teal-600: #11876b;
+  --teal-500: #16b88f;
+  --teal-400: #1fd1a6;   /* core accent */
+  --teal-300: #54e0bf;
+  --teal-200: #8eecd6;
+  --teal-glow: rgba(31, 209, 166, 0.16);
+
+  /* ---- Semantic hues ---- */
+  --amber-500: #d9962a;
+  --amber-400: #f4b740;   /* pending / warning */
+  --amber-200: #f8d68a;
+  --rose-500:  #e0556a;
+  --rose-400:  #f76d7e;   /* failed / danger / revoked */
+  --rose-200:  #f9aab3;
+  --blue-500:  #3f82f0;
+  --blue-400:  #5b9dff;   /* info / links / on-chain */
+  --blue-200:  #a8c8ff;
+
+  /* ============================================================
+     Semantic aliases — reference these in components, not raw scale
+     ============================================================ */
+
+  /* Surfaces (back-to-front elevation) */
+  --bg-app:        var(--slate-950);
+  --bg-sunken:     var(--slate-925);
+  --surface-1:     var(--slate-900);   /* sidebar, page chrome */
+  --surface-2:     var(--slate-850);   /* cards, panels */
+  --surface-3:     var(--slate-800);   /* raised rows, popovers */
+  --surface-input: var(--slate-925);   /* form fields (recessed) */
+  --surface-hover: var(--slate-750);
+  --surface-active: var(--slate-700);
+
+  /* Borders / hairlines */
+  --border-subtle:  rgba(255, 255, 255, 0.05);
+  --border-default: rgba(255, 255, 255, 0.09);
+  --border-strong:  rgba(255, 255, 255, 0.16);
+  --border-focus:   var(--teal-400);
+
+  /* Text */
+  --text-strong: var(--white);
+  --text-body:   var(--slate-100);
+  --text-muted:  var(--slate-300);
+  --text-faint:  var(--slate-400);
+  --text-ghost:  var(--slate-500);
+  --text-on-accent: #04130f;
+
+  /* Primary accent (interactive + brand) */
+  --accent:        var(--teal-400);
+  --accent-hover:  var(--teal-300);
+  --accent-press:  var(--teal-500);
+  --accent-dim:    var(--teal-600);
+  --accent-soft:   var(--teal-glow);
+  --accent-text:   var(--teal-300);
+
+  /* Status: positive / paid / active / revenue (teal family) */
+  --ok:        var(--teal-400);
+  --ok-text:   var(--teal-300);
+  --ok-soft:   rgba(31, 209, 166, 0.13);
+  --ok-border: rgba(31, 209, 166, 0.30);
+
+  /* Status: pending / warning (amber) */
+  --warn:        var(--amber-400);
+  --warn-text:   var(--amber-200);
+  --warn-soft:   rgba(244, 183, 64, 0.13);
+  --warn-border: rgba(244, 183, 64, 0.30);
+
+  /* Status: failed / expired / revoked / danger (rose) */
+  --bad:        var(--rose-400);
+  --bad-text:   var(--rose-200);
+  --bad-soft:   rgba(247, 109, 126, 0.13);
+  --bad-border: rgba(247, 109, 126, 0.30);
+
+  /* Status: informational / on-chain / links (blue) */
+  --info:        var(--blue-400);
+  --info-text:   var(--blue-200);
+  --info-soft:   rgba(91, 157, 255, 0.13);
+  --info-border: rgba(91, 157, 255, 0.30);
+
+  /* Neutral / disabled / idle */
+  --neutral-text: var(--slate-300);
+  --neutral-soft: rgba(255, 255, 255, 0.05);
+  --neutral-border: var(--border-default);
+
+  /* Focus ring */
+  --ring: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--teal-400);
+}
+/* ============================================================
+   xui-seller · Typography tokens
+   Vazirmatn for UI text, JetBrains Mono for technical values.
+   The dashboard is dense and data-heavy: a tight body scale,
+   big confident numerals for KPIs, and mono everywhere a value
+   is copy-pasteable (addresses, hashes, links).
+   ============================================================ */
+
+:root {
+  /* Families */
+  --font-sans: "Vazirmatn", system-ui, "Segoe UI", Tahoma, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Type scale (px → rem at 16px root) */
+  --text-display: 2.5rem;    /* 40 — hero KPI numbers */
+  --text-h1:      1.5rem;    /* 24 — page title */
+  --text-h2:      1.25rem;   /* 20 — section heading */
+  --text-h3:      1.0625rem; /* 17 — card title */
+  --text-base:    0.875rem;  /* 14 — body / table cells (dashboard default) */
+  --text-sm:      0.8125rem; /* 13 — secondary */
+  --text-xs:      0.75rem;   /* 12 — meta, captions */
+  --text-2xs:     0.6875rem; /* 11 — uppercase eyebrow labels */
+
+  /* Weights */
+  --fw-light:    300; /* @kind font */
+  --fw-regular:  400; /* @kind font */
+  --fw-medium:   500; /* @kind font */
+  --fw-semibold: 600; /* @kind font */
+  --fw-bold:     700; /* @kind font */
+  --fw-extra:    800; /* @kind font */
+
+  /* Line heights */
+  --lh-tight:   1.1;  /* @kind font */
+  --lh-snug:    1.3;  /* @kind font */
+  --lh-normal:  1.5;  /* @kind font */
+  --lh-relaxed: 1.65; /* @kind font */
+
+  /* Letter spacing */
+  --ls-tight:  -0.02em; /* @kind font */
+  --ls-snug:   -0.01em; /* @kind font */
+  --ls-normal: 0;       /* @kind font */
+  --ls-wide:   0.02em;  /* @kind font */
+  --ls-label:  0.08em;  /* @kind font */
+  --ls-mono:   -0.01em; /* @kind font */
+
+  /* Tabular numerals helper (use on KPIs, money, counts) */
+  --num-tabular: "tnum" 1, "lnum" 1; /* @kind other */
+}
+/* ============================================================
+   xui-seller · Spacing, radii, shadows, motion
+   A 4px-based scale. The console favours compact density —
+   tight rows, modest gaps — while cards breathe a little.
+   Elevation is communicated mostly by border + a soft, low
+   shadow on a dark ground (no heavy drop shadows).
+   ============================================================ */
+
+:root {
+  /* Spacing scale (4px base) */
+  --space-0:  0;
+  --space-1:  0.25rem;  /* 4 */
+  --space-2:  0.5rem;   /* 8 */
+  --space-3:  0.75rem;  /* 12 */
+  --space-4:  1rem;     /* 16 */
+  --space-5:  1.25rem;  /* 20 */
+  --space-6:  1.5rem;   /* 24 */
+  --space-8:  2rem;     /* 32 */
+  --space-10: 2.5rem;   /* 40 */
+  --space-12: 3rem;     /* 48 */
+  --space-16: 4rem;     /* 64 */
+
+  /* Radii */
+  --radius-xs:   4px;
+  --radius-sm:   6px;
+  --radius-md:   8px;    /* buttons, inputs */
+  --radius-lg:   12px;   /* cards, panels */
+  --radius-xl:   16px;   /* large surfaces */
+  --radius-pill: 999px;  /* badges, toggles */
+
+  /* Borders */
+  --border-width: 1px; /* @kind spacing */
+  --hairline: 1px solid var(--border-default); /* @kind other */
+
+  /* Shadows (dark-ground elevation) */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-default);
+  /* Accent glow for primary CTAs / focused KPIs */
+  --shadow-accent: 0 6px 22px rgba(31, 209, 166, 0.22);
+
+  /* Inset for recessed inputs */
+  --inset-input: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+
+  /* Layout metrics */
+  --sidebar-w: 240px;   /* @kind spacing */
+  --topbar-h: 60px;     /* @kind spacing */
+  --content-max: 1200px;/* @kind spacing */
+
+  /* Z layers */
+  --z-base: 0;     /* @kind other */
+  --z-sticky: 100; /* @kind other */
+  --z-overlay: 200;/* @kind other */
+  --z-modal: 300;  /* @kind other */
+  --z-toast: 400;  /* @kind other */
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);    /* @kind other */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* @kind other */
+  --dur-fast: 120ms; /* @kind other */
+  --dur-base: 180ms; /* @kind other */
+  --dur-slow: 280ms; /* @kind other */
+  --transition-base: all var(--dur-base) var(--ease-out); /* @kind other */
+}
